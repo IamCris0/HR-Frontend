@@ -1,0 +1,324 @@
+<!-- src/app/employees/employees.component.html -->
+<div class="employees-container">
+  <!-- Header Section -->
+  <div class="page-header">
+    <div class="header-content">
+      <h2 class="section-title">Gestión de Empleados</h2>
+      <p class="section-subtitle">Administra y visualiza toda la información de los empleados</p>
+    </div>
+    <button class="btn btn-primary" (click)="openModal('create')">
+      <i class="fas fa-plus"></i>
+      Nuevo Empleado
+    </button>
+  </div>
+
+  <!-- Stats Cards -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-icon primary">
+        <i class="fas fa-users"></i>
+      </div>
+      <div class="stat-content">
+        <h3>{{ totalEmployees }}</h3>
+        <p>Total Empleados</p>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon success">
+        <i class="fas fa-user-check"></i>
+      </div>
+      <div class="stat-content">
+        <h3>{{ activeEmployees }}</h3>
+        <p>Activos</p>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon warning">
+        <i class="fas fa-sitemap"></i>
+      </div>
+      <div class="stat-content">
+        <h3>{{ totalDepartments }}</h3>
+        <p>Departamentos</p>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon info">
+        <i class="fas fa-dollar-sign"></i>
+      </div>
+      <div class="stat-content">
+        <h3>${{ averageSalary | number:'1.0-0' }}</h3>
+        <p>Salario Promedio</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filters and Search -->
+  <div class="filters-section">
+    <div class="search-wrapper">
+      <i class="fas fa-search"></i>
+      <input 
+        type="text" 
+        class="search-input" 
+        placeholder="Buscar por nombre, email o puesto..."
+        [(ngModel)]="searchTerm"
+        (input)="filterEmployees()">
+    </div>
+    <div class="filter-actions">
+      <select class="filter-select" [(ngModel)]="filterDepartment" (change)="filterEmployees()">
+        <option value="">Todos los departamentos</option>
+        <option *ngFor="let dept of departments" [value]="dept.department_id">
+          {{ dept.department_name }}
+        </option>
+      </select>
+      <select class="filter-select" [(ngModel)]="filterJob" (change)="filterEmployees()">
+        <option value="">Todos los puestos</option>
+        <option *ngFor="let job of jobs" [value]="job.job_id">
+          {{ job.job_title }}
+        </option>
+      </select>
+      <button class="btn btn-outline" (click)="clearFilters()">
+        <i class="fas fa-redo"></i>
+        Limpiar
+      </button>
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  <div class="loading-container" *ngIf="isLoading">
+    <div class="spinner"></div>
+    <p>Cargando empleados...</p>
+  </div>
+
+  <!-- Employees Table -->
+  <div class="table-container" *ngIf="!isLoading">
+    <table class="employees-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Empleado</th>
+          <th>Email</th>
+          <th>Teléfono</th>
+          <th>Puesto</th>
+          <th>Departamento</th>
+          <th>Salario</th>
+          <th>Fecha Ingreso</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let employee of filteredEmployees" class="table-row">
+          <td>{{ employee.employee_id }}</td>
+          <td>
+            <div class="employee-info">
+              <div class="employee-avatar">
+                <img [src]="getAvatarUrl(employee)" [alt]="employee.first_name">
+              </div>
+              <div>
+                <div class="employee-name">{{ employee.first_name }} {{ employee.last_name }}</div>
+                <div class="employee-manager" *ngIf="employee.manager_name">
+                  <i class="fas fa-user-tie"></i> {{ employee.manager_name }}
+                </div>
+              </div>
+            </div>
+          </td>
+          <td>
+            <a [href]="'mailto:' + employee.email" class="email-link">{{ employee.email }}</a>
+          </td>
+          <td>{{ employee.phone_number || 'N/A' }}</td>
+          <td>
+            <span class="badge badge-job">{{ employee.job_title || 'Sin asignar' }}</span>
+          </td>
+          <td>
+            <span class="badge badge-department">{{ employee.department_name || 'Sin departamento' }}</span>
+          </td>
+          <td class="salary-cell">${{ employee.salary | number:'1.2-2' }}</td>
+          <td>{{ employee.hire_date | date:'dd/MM/yyyy' }}</td>
+          <td>
+            <div class="action-buttons">
+              <button class="btn-icon btn-view" (click)="viewEmployee(employee)" title="Ver detalles">
+                <i class="fas fa-eye"></i>
+              </button>
+              <button class="btn-icon btn-edit" (click)="openModal('edit', employee)" title="Editar">
+                <i class="fas fa-edit"></i>
+              </button>
+              <button class="btn-icon btn-delete" (click)="deleteEmployee(employee)" title="Eliminar">
+                <i class="fas fa-trash"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+        <tr *ngIf="filteredEmployees.length === 0">
+          <td colspan="9" class="empty-state">
+            <i class="fas fa-inbox"></i>
+            <p>No se encontraron empleados</p>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  <div class="pagination" *ngIf="!isLoading && filteredEmployees.length > 0">
+    <div class="pagination-info">
+      Mostrando {{ filteredEmployees.length }} de {{ totalEmployees }} empleados
+    </div>
+    <div class="pagination-controls">
+      <button class="btn-page" disabled>
+        <i class="fas fa-chevron-left"></i>
+      </button>
+      <button class="btn-page active">1</button>
+      <button class="btn-page">2</button>
+      <button class="btn-page">3</button>
+      <button class="btn-page">
+        <i class="fas fa-chevron-right"></i>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal for Create/Edit -->
+<div class="modal-overlay" *ngIf="showModal" (click)="closeModal()">
+  <div class="modal-content" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h3>{{ modalMode === 'create' ? 'Nuevo Empleado' : 'Editar Empleado' }}</h3>
+      <button class="btn-close" (click)="closeModal()">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <form [formGroup]="employeeForm" (ngSubmit)="saveEmployee()" class="modal-body">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="first_name">Nombre *</label>
+          <input 
+            type="text" 
+            id="first_name" 
+            formControlName="first_name"
+            class="form-control"
+            [class.error]="employeeForm.get('first_name')?.invalid && employeeForm.get('first_name')?.touched">
+          <span class="error-message" *ngIf="employeeForm.get('first_name')?.invalid && employeeForm.get('first_name')?.touched">
+            El nombre es requerido
+          </span>
+        </div>
+        <div class="form-group">
+          <label for="last_name">Apellido *</label>
+          <input 
+            type="text" 
+            id="last_name" 
+            formControlName="last_name"
+            class="form-control"
+            [class.error]="employeeForm.get('last_name')?.invalid && employeeForm.get('last_name')?.touched">
+          <span class="error-message" *ngIf="employeeForm.get('last_name')?.invalid && employeeForm.get('last_name')?.touched">
+            El apellido es requerido
+          </span>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="email">Email *</label>
+          <input 
+            type="email" 
+            id="email" 
+            formControlName="email"
+            class="form-control"
+            [class.error]="employeeForm.get('email')?.invalid && employeeForm.get('email')?.touched">
+          <span class="error-message" *ngIf="employeeForm.get('email')?.invalid && employeeForm.get('email')?.touched">
+            Email inválido
+          </span>
+        </div>
+        <div class="form-group">
+          <label for="phone_number">Teléfono</label>
+          <input 
+            type="text" 
+            id="phone_number" 
+            formControlName="phone_number"
+            class="form-control">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="job_id">Puesto *</label>
+          <select 
+            id="job_id" 
+            formControlName="job_id"
+            class="form-control"
+            [class.error]="employeeForm.get('job_id')?.invalid && employeeForm.get('job_id')?.touched">
+            <option value="">Seleccionar puesto</option>
+            <option *ngFor="let job of jobs" [value]="job.job_id">
+              {{ job.job_title }}
+            </option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="department_id">Departamento</label>
+          <select 
+            id="department_id" 
+            formControlName="department_id"
+            class="form-control">
+            <option value="">Seleccionar departamento</option>
+            <option *ngFor="let dept of departments" [value]="dept.department_id">
+              {{ dept.department_name }}
+            </option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="salary">Salario *</label>
+          <input 
+            type="number" 
+            id="salary" 
+            formControlName="salary"
+            class="form-control"
+            [class.error]="employeeForm.get('salary')?.invalid && employeeForm.get('salary')?.touched">
+        </div>
+        <div class="form-group">
+          <label for="hire_date">Fecha de Ingreso *</label>
+          <input 
+            type="date" 
+            id="hire_date" 
+            formControlName="hire_date"
+            class="form-control">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="manager_id">Manager</label>
+          <select 
+            id="manager_id" 
+            formControlName="manager_id"
+            class="form-control">
+            <option value="">Sin manager</option>
+            <option *ngFor="let emp of employees" [value]="emp.employee_id">
+              {{ emp.first_name }} {{ emp.last_name }}
+            </option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="commission_pct">Comisión (%)</label>
+          <input 
+            type="number" 
+            id="commission_pct" 
+            formControlName="commission_pct"
+            class="form-control"
+            step="0.01"
+            min="0"
+            max="0.99">
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" (click)="closeModal()">
+          Cancelar
+        </button>
+        <button type="submit" class="btn btn-primary" [disabled]="employeeForm.invalid">
+          <i class="fas fa-save"></i>
+          {{ modalMode === 'create' ? 'Crear Empleado' : 'Guardar Cambios' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
